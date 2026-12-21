@@ -1,0 +1,10 @@
+{
+  "name": "RythuMithra — Agricultural Technology Ecosystem",
+  "short_name": "RythuMithra",
+  "description": "Integrated agricultural platform for farmers, service providers, and operations.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#15803d",
+  "icons": []
+}

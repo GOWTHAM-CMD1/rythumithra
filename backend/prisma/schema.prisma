@@ -1,0 +1,1608 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_DATABASE_URL")
+  extensions = [postgis, pgcrypto, vector]
+}
+
+enum LocaleCode {
+  en
+  te
+  hi
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+enum PortalType {
+  FARMER
+  PROVIDER
+  ADMIN
+}
+
+enum KycStatus {
+  UNSUBMITTED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum KycDocType {
+  AADHAAR_MASKED
+  PAN
+  LAND_PASSBOOK
+  LAB_NABL
+  DGCA_RPC
+  DRIVING_LICENSE
+  GST
+}
+
+enum OtpPurpose {
+  LOGIN
+  VERIFY
+}
+
+enum AdminStaffScope {
+  OWNER
+  MANAGER
+  SUPPORT
+  FINANCE
+  AGRI_LEAD
+  AUDITOR
+}
+
+enum NotificationChannel {
+  IN_APP
+  SMS
+  EMAIL
+  PUSH
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  EMERGENCY
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum MachineryCategory {
+  TRACTOR
+  ROTAVATOR
+  CULTIVATOR
+  PLOUGH
+  SEED_DRILL
+  TRANSPLANTER
+  HARVESTER
+  THRESHER
+  SPRAYER
+  AGRICULTURAL_DRONE
+  WATER_PUMP
+  IRRIGATION_EQUIPMENT
+  OTHER
+}
+
+enum RentalDurationUnit {
+  HOURLY
+  DAILY
+  WEEKLY
+  MONTHLY
+  SEASONAL
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum LandAgreementType {
+  FIXED_RENT
+  CROP_SHARING
+  CONTRACT_FARMING
+}
+
+enum LabourTaskType {
+  LAND_PREPARATION
+  SOWING
+  TRANSPLANTING
+  WEEDING
+  IRRIGATION
+  SPRAYING
+  HARVESTING
+  SORTING_PACKAGING
+}
+
+enum ProductCategory {
+  SEED
+  FERTILIZER
+  PESTICIDE
+  IRRIGATION
+  TOOL
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum CropSeasonType {
+  KHARIF
+  RABI
+  ZAID
+}
+
+enum ExpenseCategory {
+  SEED
+  FERTILIZER
+  PESTICIDE
+  LABOUR
+  MACHINERY
+  IRRIGATION
+  HARVESTING
+  TRANSPORT
+  STORAGE
+  PROCESSING
+}
+
+enum ConsultationMode {
+  CHAT
+  VIDEO
+  FIELD_VISIT
+}
+
+enum ServicePlanTier {
+  BASIC
+  STANDARD
+  PREMIUM
+}
+
+enum IotSensorType {
+  SOIL_MOISTURE
+  TEMPERATURE
+  HUMIDITY
+  WATER_LEVEL
+}
+
+enum ProduceQualityGrade {
+  GRADE_A
+  GRADE_B
+  GRADE_C
+}
+
+enum StorageType {
+  DRY_WAREHOUSE
+  COLD_STORAGE
+}
+
+enum PriceDataType {
+  HISTORICAL
+  CURRENT
+  FORECAST
+}
+
+model User {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone           String?    @unique @db.VarChar(20)
+  email           String?    @unique @db.VarChar(255)
+  passwordHash    String?    @map("password_hash") @db.VarChar(255)
+  fullName        String     @map("full_name") @db.VarChar(120)
+  preferredLocale LocaleCode @default(en) @map("preferred_locale")
+  avatarKey       String?    @map("avatar_key") @db.VarChar(300)
+  status          UserStatus @default(ACTIVE)
+  failedLogins    Int        @default(0) @map("failed_logins")
+  lockedUntil     DateTime?  @map("locked_until") @db.Timestamptz
+  phoneVerifiedAt DateTime?  @map("phone_verified_at") @db.Timestamptz
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz
+
+  roles                   UserRole[]              @relation("UserAssignedRoles")
+  grantedRoles            UserRole[]              @relation("RoleGrantedBy")
+  refreshTokens           RefreshToken[]
+  consents                UserConsent[]
+  farmerProfile           FarmerProfile?
+  serviceProviderProfile  ServiceProviderProfile?
+  adminStaffProfile       AdminStaffProfile?
+  kycDocuments            KycDocument[]           @relation("KycOwner")
+  reviewedKycDocuments    KycDocument[]           @relation("KycReviewer")
+  verifiedProviders       ServiceProviderProfile[] @relation("ProviderVerifier")
+  notifications           Notification[]
+  notificationPreferences NotificationPreference?
+  reportedTickets         SupportTicket[]         @relation("TicketReporter")
+  assignedTickets         SupportTicket[]         @relation("TicketAssignee")
+  auditLogs               AuditLog[]
+  machineryBookings       MachineryBooking[]      @relation("FarmerMachineryBookings")
+  groupBookingClusters    GroupBookingCluster[]   @relation("GroupBookingLead")
+  landAgreements          LandAgreement[]         @relation("FarmerLandAgreements")
+  postedLabourJobs        LabourJob[]             @relation("FarmerLabourJobs")
+  labourApplications      LabourApplication[]     @relation("WorkerApplications")
+  productOrders           Order[]                 @relation("BuyerOrders")
+  subscriptions           UserSubscription[]
+  payments                Payment[]
+  reviews                 Review[]
+  farms                   Farm[]
+  soilTestRequests        SoilTestRequest[]
+  expertProfile           ExpertProfile?
+  consultations           Consultation[]          @relation("FarmerConsultations")
+  aiConversations         AiConversation[]
+  diseaseReports          CropDiseaseReport[]
+  droneBookings           DroneBooking[]
+  produceListings         ProduceListing[]
+  buyerBids               BuyerBid[]
+  processingOrders        ProcessingOrder[]
+  storageBookings         StorageBooking[]
+  transportShipments      TransportShipment[]
+  assistanceApplications  AssistanceApplication[]
+  meetingRegistrations    MeetingRegistration[]
+  communityPosts          CommunityPost[]
+  communityComments       CommunityComment[]
+  wasteRequests           WasteRecyclingRequest[]
+  emergencyRequests       EmergencyRequest[]
+  deliveryOrders          ConsumerDeliveryOrder[]
+
+  @@index([status, deletedAt])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  portal      PortalType
+  description String   @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String   @unique @db.VarChar(80)
+  module      String   @db.VarChar(50)
+  description String   @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  assignedBy String?  @map("assigned_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user     User  @relation("UserAssignedRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role     Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assigner User? @relation("RoleGrantedBy", fields: [assignedBy], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model OtpVerification {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone      String     @db.VarChar(20)
+  otpHmac    String     @map("otp_hmac") @db.VarChar(128)
+  purpose    OtpPurpose @default(LOGIN)
+  attempts   Int        @default(0)
+  expiresAt  DateTime   @map("expires_at") @db.Timestamptz
+  consumedAt DateTime?  @map("consumed_at") @db.Timestamptz
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([phone, purpose, expiresAt])
+  @@map("otp_verifications")
+}
+
+model RefreshToken {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  familyId      String    @map("family_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.VarChar(128)
+  parentTokenId String?   @map("parent_token_id") @db.Uuid
+  ipAddress     String?   @map("ip_address") @db.VarChar(64)
+  userAgent     String?   @map("user_agent") @db.VarChar(255)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, familyId])
+  @@map("refresh_tokens")
+}
+
+model UserConsent {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String     @map("user_id") @db.Uuid
+  consentType   String     @map("consent_type") @db.VarChar(50)
+  policyVersion String     @map("policy_version") @db.VarChar(32)
+  locale        LocaleCode
+  granted       Boolean
+  ipAddress     String?    @map("ip_address") @db.VarChar(64)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consentType])
+  @@map("user_consents")
+}
+
+model FarmerProfile {
+  id                   String                                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String                                  @unique @map("user_id") @db.Uuid
+  village              String                                  @db.VarChar(120)
+  mandal               String                                  @db.VarChar(120)
+  district             String                                  @db.VarChar(120)
+  state                String                                  @db.VarChar(80)
+  pincode              String                                  @db.VarChar(10)
+  latitude             Float?
+  longitude            Float?
+  homeLocation         Unsupported("geography(Point, 4326)")?  @map("home_location")
+  totalLandAcres       Decimal                                 @default(0) @map("total_land_acres") @db.Decimal(10, 2)
+  farmingExperienceYrs Int                                     @default(0) @map("farming_experience_yrs")
+  primaryCrops         String[]                                @default([]) @map("primary_crops")
+  kycStatus            KycStatus                               @default(UNSUBMITTED) @map("kyc_status")
+  onboardingPct        Int                                     @default(0) @map("onboarding_pct")
+  createdAt            DateTime                                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime                                @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([state, district])
+  @@map("farmer_profiles")
+}
+
+model ServiceProviderProfile {
+  id              String                                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String                                  @unique @map("user_id") @db.Uuid
+  businessName    String                                  @map("business_name") @db.VarChar(150)
+  providerTypes   String[]                                @map("provider_types")
+  serviceRadiusKm Int                                     @default(25) @map("service_radius_km")
+  district        String                                  @db.VarChar(120)
+  state           String                                  @db.VarChar(80)
+  latitude        Float?
+  longitude       Float?
+  baseLocation    Unsupported("geography(Point, 4326)")?  @map("base_location")
+  gstNumberEnc    String?                                 @map("gst_number_enc") @db.VarChar(255)
+  kycStatus       KycStatus                               @default(UNSUBMITTED) @map("kyc_status")
+  verifiedBy      String?                                 @map("verified_by") @db.Uuid
+  verifiedAt      DateTime?                               @map("verified_at") @db.Timestamptz
+  ratingAvg       Decimal                                 @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount     Int                                     @default(0) @map("rating_count")
+  createdAt       DateTime                                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime                                @updatedAt @map("updated_at") @db.Timestamptz
+
+  user     User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verifier User? @relation("ProviderVerifier", fields: [verifiedBy], references: [id], onDelete: SetNull)
+
+  machineryListings MachineryListing[]
+  landListings      LandListing[]
+  agriProducts      AgriProduct[]
+  droneServices     DroneService[]
+
+  @@index([state, district, kycStatus])
+  @@map("service_provider_profiles")
+}
+
+model AdminStaffProfile {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String          @unique @map("user_id") @db.Uuid
+  employeeCode   String          @unique @map("employee_code") @db.VarChar(40)
+  department     String          @db.VarChar(80)
+  staffScope     AdminStaffScope @map("staff_scope")
+  assignedRegion String?         @map("assigned_region") @db.VarChar(120)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("admin_staff_profiles")
+}
+
+model KycDocument {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String     @map("user_id") @db.Uuid
+  docType         KycDocType @map("doc_type")
+  maskedNumber    String     @map("masked_number") @db.VarChar(32)
+  s3ObjectKey     String     @map("s3_object_key") @db.VarChar(300)
+  mimeType        String     @map("mime_type") @db.VarChar(100)
+  status          KycStatus  @default(PENDING)
+  rejectionReason String?    @map("rejection_reason") @db.VarChar(500)
+  reviewedBy      String?    @map("reviewed_by") @db.Uuid
+  reviewedAt      DateTime?  @map("reviewed_at") @db.Timestamptz
+  expiresAt       DateTime?  @map("expires_at") @db.Timestamptz
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  user     User  @relation("KycOwner", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("KycReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("kyc_documents")
+}
+
+model Notification {
+  id        String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  channel   NotificationChannel @default(IN_APP)
+  category  String              @db.VarChar(50)
+  title     String              @db.VarChar(160)
+  body      String              @db.VarChar(1000)
+  actionUrl String?             @map("action_url") @db.VarChar(255)
+  metadata  Json?
+  readAt    DateTime?           @map("read_at") @db.Timestamptz
+  sentAt    DateTime?           @map("sent_at") @db.Timestamptz
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId           String   @id @map("user_id") @db.Uuid
+  smsEnabled       Boolean  @default(true) @map("sms_enabled")
+  pushEnabled      Boolean  @default(true) @map("push_enabled")
+  emailEnabled     Boolean  @default(true) @map("email_enabled")
+  weatherAlerts    Boolean  @default(true) @map("weather_alerts")
+  cropReminders    Boolean  @default(true) @map("crop_reminders")
+  marketingEnabled Boolean  @default(false) @map("marketing_enabled")
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model SupportTicket {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketCode        String         @unique @map("ticket_code") @db.VarChar(32)
+  reporterId        String         @map("reporter_id") @db.Uuid
+  category          String         @db.VarChar(50)
+  priority          TicketPriority @default(MEDIUM)
+  status            TicketStatus   @default(OPEN)
+  subject           String         @db.VarChar(160)
+  description       String         @db.Text
+  attachmentKeys    String[]       @default([]) @map("attachment_keys")
+  assignedTo        String?        @map("assigned_to") @db.Uuid
+  relatedEntityType String?        @map("related_entity_type") @db.VarChar(50)
+  relatedEntityId   String?        @map("related_entity_id") @db.Uuid
+  resolvedAt        DateTime?      @map("resolved_at") @db.Timestamptz
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  reporter User  @relation("TicketReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  assignee User? @relation("TicketAssignee", fields: [assignedTo], references: [id], onDelete: SetNull)
+
+  @@index([reporterId, status])
+  @@index([assignedTo, status])
+  @@map("support_tickets")
+}
+
+model AuditLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId     String?  @map("actor_id") @db.Uuid
+  actorRole   String?  @map("actor_role") @db.VarChar(50)
+  requestId   String?  @map("request_id") @db.VarChar(64)
+  action      String   @db.VarChar(80)
+  entityType  String   @map("entity_type") @db.VarChar(60)
+  entityId    String   @map("entity_id") @db.VarChar(80)
+  beforeState Json?    @map("before_state")
+  afterState  Json?    @map("after_state")
+  ipAddress   String?  @map("ip_address") @db.VarChar(64)
+  userAgent   String?  @map("user_agent") @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// ==========================================
+// PHASE 2: CORE AGRICULTURAL MARKETPLACES
+// ==========================================
+
+model MachineryListing {
+  id                 String                                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerId         String                                 @map("provider_id") @db.Uuid
+  category           MachineryCategory
+  title              String                                 @db.VarChar(140)
+  brandModel         String                                 @map("brand_model") @db.VarChar(120)
+  horsepower         Int?
+  hourlyRatePaise    Int                                    @map("hourly_rate_paise")
+  dailyRatePaise     Int                                    @map("daily_rate_paise")
+  weeklyRatePaise    Int?                                   @map("weekly_rate_paise")
+  monthlyRatePaise   Int?                                   @map("monthly_rate_paise")
+  seasonalRatePaise  Int?                                   @map("seasonal_rate_paise")
+  operatorIncluded   Boolean                                @default(true) @map("operator_included")
+  deliveryFeePaise   Int                                    @default(0) @map("delivery_fee_paise")
+  district           String                                 @db.VarChar(120)
+  state              String                                 @db.VarChar(80)
+  latitude           Float?
+  longitude          Float?
+  baseLocation       Unsupported("geography(Point, 4326)")? @map("base_location")
+  conditionStatus    String                                 @default("GOOD") @map("condition_status") @db.VarChar(32)
+  ratingAvg          Decimal                                @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount        Int                                    @default(0) @map("rating_count")
+  isActive           Boolean                                @default(true) @map("is_active")
+  createdAt          DateTime                               @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                               @updatedAt @map("updated_at") @db.Timestamptz
+
+  provider        ServiceProviderProfile    @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  bookings        MachineryBooking[]
+  maintenanceLogs MachineryMaintenanceLog[]
+  groupClusters   GroupBookingCluster[]
+
+  @@index([category, district, isActive])
+  @@map("machinery_listings")
+}
+
+model MachineryMaintenanceLog {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  machineryId     String    @map("machinery_id") @db.Uuid
+  serviceDate     DateTime  @map("service_date") @db.Timestamptz
+  maintenanceType String    @map("maintenance_type") @db.VarChar(80)
+  description     String    @db.VarChar(500)
+  costPaise       Int       @map("cost_paise")
+  technicianName  String    @map("technician_name") @db.VarChar(100)
+  nextDueDate     DateTime? @map("next_due_date") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  machinery MachineryListing @relation(fields: [machineryId], references: [id], onDelete: Cascade)
+
+  @@index([machineryId, serviceDate(sort: Desc)])
+  @@map("machinery_maintenance_logs")
+}
+
+model GroupBookingCluster {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  machineryId         String   @map("machinery_id") @db.Uuid
+  leadFarmerId        String   @map("lead_farmer_id") @db.Uuid
+  district            String   @db.VarChar(120)
+  targetDate          DateTime @map("target_date") @db.Timestamptz
+  totalDeliveryPaise  Int      @map("total_delivery_paise")
+  status              String   @default("OPEN") @db.VarChar(24)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  machinery  MachineryListing   @relation(fields: [machineryId], references: [id], onDelete: Cascade)
+  leadFarmer User               @relation("GroupBookingLead", fields: [leadFarmerId], references: [id], onDelete: Cascade)
+  bookings   MachineryBooking[]
+
+  @@index([machineryId, status])
+  @@map("group_booking_clusters")
+}
+
+model MachineryBooking {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingCode        String             @unique @map("booking_code") @db.VarChar(32)
+  machineryId        String             @map("machinery_id") @db.Uuid
+  farmerId           String             @map("farmer_id") @db.Uuid
+  groupClusterId     String?            @map("group_cluster_id") @db.Uuid
+  durationUnit       RentalDurationUnit @map("duration_unit")
+  quantityUnits      Int                @map("quantity_units")
+  startDate          DateTime           @map("start_date") @db.Timestamptz
+  endDate            DateTime           @map("end_date") @db.Timestamptz
+  baseAmountPaise    Int                @map("base_amount_paise")
+  deliverySharePaise Int                @map("delivery_share_paise")
+  discountPaise      Int                @default(0) @map("discount_paise")
+  totalAmountPaise   Int                @map("total_amount_paise")
+  status             BookingStatus      @default(PENDING)
+  paymentStatus      PaymentStatus      @default(PENDING) @map("payment_status")
+  notes              String?            @db.VarChar(500)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  machinery    MachineryListing     @relation(fields: [machineryId], references: [id], onDelete: Cascade)
+  farmer       User                 @relation("FarmerMachineryBookings", fields: [farmerId], references: [id], onDelete: Cascade)
+  groupCluster GroupBookingCluster? @relation(fields: [groupClusterId], references: [id], onDelete: SetNull)
+
+  @@index([farmerId, status])
+  @@index([machineryId, status])
+  @@map("machinery_bookings")
+}
+
+model LandListing {
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId        String              @map("owner_id") @db.Uuid
+  title          String              @db.VarChar(160)
+  village        String              @db.VarChar(120)
+  district       String              @db.VarChar(120)
+  state          String              @db.VarChar(80)
+  areaAcres      Decimal             @map("area_acres") @db.Decimal(10, 2)
+  soilType       String              @map("soil_type") @db.VarChar(80)
+  waterSource    String              @map("water_source") @db.VarChar(100)
+  agreementTypes LandAgreementType[] @map("agreement_types")
+  annualRentPaise Int?               @map("annual_rent_paise")
+  cropSharePct   Int?                @map("crop_share_pct")
+  minLeaseMonths Int                 @default(12) @map("min_lease_months")
+  isAvailable    Boolean             @default(true) @map("is_available")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  owner      ServiceProviderProfile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  agreements LandAgreement[]
+
+  @@index([district, isAvailable])
+  @@map("land_listings")
+}
+
+model LandAgreement {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agreementCode   String            @unique @map("agreement_code") @db.VarChar(32)
+  landId          String            @map("land_id") @db.Uuid
+  farmerId        String            @map("farmer_id") @db.Uuid
+  agreementType   LandAgreementType @map("agreement_type")
+  leaseMonths     Int               @map("lease_months")
+  status          String            @default("REQUESTED") @db.VarChar(24)
+  complianceNotes String            @map("compliance_notes") @db.VarChar(300)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  land   LandListing @relation(fields: [landId], references: [id], onDelete: Cascade)
+  farmer User        @relation("FarmerLandAgreements", fields: [farmerId], references: [id], onDelete: Cascade)
+
+  @@map("land_agreements")
+}
+
+model LabourJob {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmerId      String             @map("farmer_id") @db.Uuid
+  title         String             @db.VarChar(140)
+  taskType      LabourTaskType     @map("task_type")
+  durationUnit  RentalDurationUnit @map("duration_unit")
+  wagePaise     Int                @map("wage_paise")
+  workersNeeded Int                @map("workers_needed")
+  district      String             @db.VarChar(120)
+  startDate     DateTime           @map("start_date") @db.Timestamptz
+  status        String             @default("OPEN") @db.VarChar(24)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  farmer       User                @relation("FarmerLabourJobs", fields: [farmerId], references: [id], onDelete: Cascade)
+  applications LabourApplication[]
+
+  @@index([district, status])
+  @@map("labour_jobs")
+}
+
+model LabourApplication {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  workerId  String   @map("worker_id") @db.Uuid
+  status    String   @default("APPLIED") @db.VarChar(24)
+  note      String?  @db.VarChar(300)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  job    LabourJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  worker User      @relation("WorkerApplications", fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, workerId])
+  @@map("labour_applications")
+}
+
+model AgriProduct {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplierId       String          @map("supplier_id") @db.Uuid
+  category         ProductCategory
+  name             String          @db.VarChar(150)
+  manufacturer     String          @db.VarChar(120)
+  sku              String          @db.VarChar(60)
+  unit             String          @db.VarChar(40)
+  pricePaise       Int             @map("price_paise")
+  mrpPaise         Int             @map("mrp_paise")
+  deliveryFeePaise Int             @default(0) @map("delivery_fee_paise")
+  stockQty         Int             @default(0) @map("stock_qty")
+  specs            Json            @default("{}")
+  ratingAvg        Decimal         @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount      Int             @default(0) @map("rating_count")
+  isActive         Boolean         @default(true) @map("is_active")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  supplier   ServiceProviderProfile @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  batches    ProductBatch[]
+  orderItems OrderItem[]
+
+  @@index([category, isActive])
+  @@map("agri_products")
+}
+
+model ProductBatch {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId          String   @map("product_id") @db.Uuid
+  batchNumber        String   @map("batch_number") @db.VarChar(64)
+  qrCodeHash         String   @unique @map("qr_code_hash") @db.VarChar(120)
+  mfgDate            DateTime @map("mfg_date") @db.Date
+  expDate            DateTime @map("exp_date") @db.Date
+  certificationRef   String   @map("certification_ref") @db.VarChar(120)
+  verificationSource String   @map("verification_source") @db.VarChar(120)
+  isVerified         Boolean  @default(true) @map("is_verified")
+
+  product AgriProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_batches")
+}
+
+model Order {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderCode       String        @unique @map("order_code") @db.VarChar(32)
+  buyerId         String        @map("buyer_id") @db.Uuid
+  subtotalPaise   Int           @map("subtotal_paise")
+  deliveryPaise   Int           @map("delivery_paise")
+  discountPaise   Int           @default(0) @map("discount_paise")
+  totalPaise      Int           @map("total_paise")
+  deliveryAddress String        @map("delivery_address") @db.VarChar(300)
+  status          String        @default("PLACED") @db.VarChar(24)
+  paymentStatus   PaymentStatus @default(PENDING) @map("payment_status")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  buyer User        @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Cascade)
+  items OrderItem[]
+
+  @@index([buyerId, createdAt(sort: Desc)])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId        String @map("order_id") @db.Uuid
+  productId      String @map("product_id") @db.Uuid
+  quantity       Int
+  unitPricePaise Int    @map("unit_price_paise")
+
+  order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product AgriProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("order_items")
+}
+
+model MembershipPlan {
+  id                 String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code               String  @unique @db.VarChar(40)
+  name               String  @db.VarChar(100)
+  annualFeePaise     Int     @map("annual_fee_paise")
+  machineryDiscountPct Int   @map("machinery_discount_pct")
+  inputDiscountPct   Int     @map("input_discount_pct")
+  description        String  @db.VarChar(300)
+
+  subscriptions UserSubscription[]
+
+  @@map("membership_plans")
+}
+
+model UserSubscription {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  planId    String   @map("plan_id") @db.Uuid
+  status    String   @default("ACTIVE") @db.VarChar(24)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan MembershipPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("user_subscriptions")
+}
+
+model Payment {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
+  referenceType   String        @map("reference_type") @db.VarChar(32)
+  referenceId     String        @map("reference_id") @db.Uuid
+  amountPaise     Int           @map("amount_paise")
+  gatewayProvider String        @default("DEV_SIMULATOR") @map("gateway_provider") @db.VarChar(32)
+  gatewayRef      String?       @map("gateway_ref") @db.VarChar(120)
+  status          PaymentStatus @default(PENDING)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([referenceType, referenceId])
+  @@map("payments")
+}
+
+model Review {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  authorId   String   @map("author_id") @db.Uuid
+  targetType String   @map("target_type") @db.VarChar(32)
+  targetId   String   @map("target_id") @db.Uuid
+  rating     Int
+  comment    String   @db.VarChar(500)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([targetType, targetId])
+  @@map("reviews")
+}
+
+// ==========================================
+// PHASE 3: FARMS, CULTIVATION, SOIL, IRRIGATION & EXPERTS
+// ==========================================
+
+model Farm {
+  id                  String                                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmerId            String                                   @map("farmer_id") @db.Uuid
+  name                String                                   @db.VarChar(120)
+  village             String                                   @db.VarChar(120)
+  district            String                                   @db.VarChar(120)
+  soilType            String                                   @map("soil_type") @db.VarChar(80)
+  irrigationSources   String[]                                 @default([]) @map("irrigation_sources")
+  polygonCoords       Json                                     @default("[]") @map("polygon_coords")
+  boundary            Unsupported("geography(Polygon, 4326)")?
+  centroid            Unsupported("geography(Point, 4326)")?
+  centroidLat         Float?                                   @map("centroid_lat")
+  centroidLng         Float?                                   @map("centroid_lng")
+  calculatedAreaAcres Decimal                                  @map("calculated_area_acres") @db.Decimal(10, 2)
+  createdAt           DateTime                                 @default(now()) @map("created_at") @db.Timestamptz
+
+  farmer            User               @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  cropSeasons       CropSeason[]
+  soilTestRequests  SoilTestRequest[]
+  irrigationRecords IrrigationRecord[]
+  droneBookings     DroneBooking[]
+  iotSensors        IotSensorDevice[]
+
+  @@index([farmerId, district])
+  @@map("farms")
+}
+
+model CropSeason {
+  id                  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmId              String         @map("farm_id") @db.Uuid
+  cropName            String         @map("crop_name") @db.VarChar(80)
+  variety             String         @db.VarChar(80)
+  season              CropSeasonType
+  sowingDate          DateTime       @map("sowing_date") @db.Date
+  expectedHarvestDate DateTime       @map("expected_harvest_date") @db.Date
+  status              String         @default("ACTIVE") @db.VarChar(24)
+  estimatedCostPaise  Int            @default(0) @map("estimated_cost_paise")
+  actualYieldKg       Decimal?       @map("actual_yield_kg") @db.Decimal(12, 2)
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  farm       Farm                  @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  activities CultivationActivity[]
+  expenses   FarmExpense[]
+  harvests   HarvestRecord[]
+
+  @@index([farmId, season])
+  @@map("crop_seasons")
+}
+
+model CultivationActivity {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cropSeasonId  String    @map("crop_season_id") @db.Uuid
+  activityType  String    @map("activity_type") @db.VarChar(50)
+  title         String    @db.VarChar(140)
+  scheduledDate DateTime  @map("scheduled_date") @db.Date
+  completedAt   DateTime? @map("completed_at") @db.Timestamptz
+  notes         String?   @db.VarChar(300)
+
+  cropSeason CropSeason @relation(fields: [cropSeasonId], references: [id], onDelete: Cascade)
+
+  @@index([cropSeasonId, scheduledDate])
+  @@map("cultivation_activities")
+}
+
+model FarmExpense {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cropSeasonId String          @map("crop_season_id") @db.Uuid
+  category     ExpenseCategory
+  amountPaise  Int             @map("amount_paise")
+  incurredOn   DateTime        @map("incurred_on") @db.Date
+  notes        String?         @db.VarChar(300)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  cropSeason CropSeason @relation(fields: [cropSeasonId], references: [id], onDelete: Cascade)
+
+  @@index([cropSeasonId, category])
+  @@map("farm_expenses")
+}
+
+model HarvestRecord {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cropSeasonId     String   @map("crop_season_id") @db.Uuid
+  yieldKg          Decimal  @map("yield_kg") @db.Decimal(12, 2)
+  saleRevenuePaise Int      @map("sale_revenue_paise")
+  harvestedOn      DateTime @map("harvested_on") @db.Date
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  cropSeason CropSeason @relation(fields: [cropSeasonId], references: [id], onDelete: Cascade)
+
+  @@map("harvest_records")
+}
+
+model SoilLab {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String   @db.VarChar(150)
+  accreditationNo String   @unique @map("accreditation_no") @db.VarChar(64)
+  district        String   @db.VarChar(120)
+  state           String   @db.VarChar(80)
+  isCompanyOwned  Boolean  @default(false) @map("is_company_owned")
+  feePaise        Int      @default(35000) @map("fee_paise")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  requests SoilTestRequest[]
+
+  @@map("soil_labs")
+}
+
+model SoilTestRequest {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sampleCode  String   @unique @map("sample_code") @db.VarChar(32)
+  farmerId    String   @map("farmer_id") @db.Uuid
+  farmId      String   @map("farm_id") @db.Uuid
+  labId       String   @map("lab_id") @db.Uuid
+  status      String   @default("REQUESTED") @db.VarChar(24)
+  requestedAt DateTime @default(now()) @map("requested_at") @db.Timestamptz
+
+  farmer User        @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  farm   Farm        @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  lab    SoilLab     @relation(fields: [labId], references: [id], onDelete: Cascade)
+  report SoilReport?
+
+  @@index([farmerId, status])
+  @@map("soil_test_requests")
+}
+
+model SoilReport {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId        String   @unique @map("request_id") @db.Uuid
+  ph               Decimal  @db.Decimal(4, 2)
+  nitrogenKgHa     Decimal  @map("nitrogen_kg_ha") @db.Decimal(7, 2)
+  phosphorusKgHa   Decimal  @map("phosphorus_kg_ha") @db.Decimal(7, 2)
+  potassiumKgHa    Decimal  @map("potassium_kg_ha") @db.Decimal(7, 2)
+  organicCarbonPct Decimal  @map("organic_carbon_pct") @db.Decimal(4, 2)
+  recommendations  String[] @default([])
+  testedAt         DateTime @default(now()) @map("tested_at") @db.Timestamptz
+
+  request SoilTestRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@map("soil_reports")
+}
+
+model IrrigationRecord {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmId            String   @map("farm_id") @db.Uuid
+  method            String   @db.VarChar(40)
+  durationMins      Int      @map("duration_mins")
+  waterVolumeLiters Int      @map("water_volume_liters")
+  soilMoisturePct   Float?   @map("soil_moisture_pct")
+  recordedAt        DateTime @default(now()) @map("recorded_at") @db.Timestamptz
+
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId, recordedAt(sort: Desc)])
+  @@map("irrigation_records")
+}
+
+model ExpertProfile {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String   @unique @map("user_id") @db.Uuid
+  specialization   String   @db.VarChar(120)
+  experienceYrs    Int      @map("experience_yrs")
+  languages        String[] @default(["en", "te"])
+  basicFeePaise    Int      @default(19900) @map("basic_fee_paise")
+  standardFeePaise Int      @default(49900) @map("standard_fee_paise")
+  premiumFeePaise  Int      @default(99900) @map("premium_fee_paise")
+  ratingAvg        Decimal  @default(4.8) @map("rating_avg") @db.Decimal(3, 2)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consultations Consultation[]
+
+  @@map("expert_profiles")
+}
+
+model Consultation {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consultationCode String           @unique @map("consultation_code") @db.VarChar(32)
+  farmerId         String           @map("farmer_id") @db.Uuid
+  expertId         String           @map("expert_id") @db.Uuid
+  mode             ConsultationMode
+  planTier         ServicePlanTier  @map("plan_tier")
+  scheduledAt      DateTime         @map("scheduled_at") @db.Timestamptz
+  status           String           @default("SCHEDULED") @db.VarChar(24)
+  feePaise         Int              @map("fee_paise")
+  notes            String?          @db.VarChar(500)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  farmer User          @relation("FarmerConsultations", fields: [farmerId], references: [id], onDelete: Cascade)
+  expert ExpertProfile @relation(fields: [expertId], references: [id], onDelete: Cascade)
+
+  @@index([farmerId, scheduledAt(sort: Desc)])
+  @@map("consultations")
+}
+
+// ==========================================
+// PHASE 4: AI ASSISTANT, DISEASE TRIAGE, DRONES & IOT
+// ==========================================
+
+model AiKnowledgeChunk {
+  id         String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceName String                       @map("source_name") @db.VarChar(160)
+  title      String                       @db.VarChar(160)
+  crop       String                       @db.VarChar(80)
+  locale     LocaleCode                   @default(en)
+  content    String                       @db.Text
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([crop, locale])
+  @@map("ai_knowledge_chunks")
+}
+
+model AiConversation {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  locale    LocaleCode  @default(en)
+  title     String      @db.VarChar(160)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  messages  AiMessage[]
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId   String     @map("conversation_id") @db.Uuid
+  role             String     @db.VarChar(20)
+  locale           LocaleCode @default(en)
+  textContent      String     @map("text_content") @db.Text
+  citations        Json       @default("[]")
+  confidence       Float?
+  escalateToExpert Boolean    @default(false) @map("escalate_to_expert")
+  providerUsed     String?    @map("provider_used") @db.VarChar(60)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+model CropDiseaseReport {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmerId                String   @map("farmer_id") @db.Uuid
+  cropName                String   @map("crop_name") @db.VarChar(80)
+  imageName               String   @map("image_name") @db.VarChar(150)
+  predictedConditions     Json     @default("[]") @map("predicted_conditions")
+  topConfidence           Float    @map("top_confidence")
+  preventiveAdvice        String[] @default([]) @map("preventive_advice")
+  safetyDisclaimer        String   @map("safety_disclaimer") @db.VarChar(400)
+  escalatedConsultationId String?  @map("escalated_consultation_id") @db.Uuid
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  farmer User @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  @@index([farmerId, createdAt(sort: Desc)])
+  @@map("crop_disease_reports")
+}
+
+model DroneService {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerId       String   @map("provider_id") @db.Uuid
+  title            String   @db.VarChar(140)
+  dgcaLicenseNo    String   @map("dgca_license_no") @db.VarChar(60)
+  serviceTypes     String[] @default([]) @map("service_types")
+  ratePerAcrePaise Int      @map("rate_per_acre_paise")
+  district         String   @db.VarChar(120)
+  isVerified       Boolean  @default(true) @map("is_verified")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  bookings DroneBooking[]
+
+  @@index([district, isVerified])
+  @@map("drone_services")
+}
+
+model DroneBooking {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingCode    String   @unique @map("booking_code") @db.VarChar(32)
+  droneServiceId String   @map("drone_service_id") @db.Uuid
+  farmerId       String   @map("farmer_id") @db.Uuid
+  farmId         String   @map("farm_id") @db.Uuid
+  serviceType    String   @map("service_type") @db.VarChar(40)
+  acres          Decimal  @db.Decimal(8, 2)
+  totalPaise     Int      @map("total_paise")
+  scheduledDate  DateTime @map("scheduled_date") @db.Date
+  status         String   @default("REQUESTED") @db.VarChar(24)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  droneService DroneService @relation(fields: [droneServiceId], references: [id], onDelete: Cascade)
+  farmer       User         @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  farm         Farm         @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@map("drone_bookings")
+}
+
+model IotSensorDevice {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmId         String         @map("farm_id") @db.Uuid
+  deviceCode     String         @unique @map("device_code") @db.VarChar(40)
+  sensorType     IotSensorType  @map("sensor_type")
+  label          String         @db.VarChar(100)
+  unit           String         @db.VarChar(20)
+  alertThreshold Float?         @map("alert_threshold")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  farm      Farm           @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  telemetry IotTelemetry[]
+
+  @@index([farmId])
+  @@map("iot_sensor_devices")
+}
+
+model IotTelemetry {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  deviceId   String   @map("device_id") @db.Uuid
+  value      Float
+  recordedAt DateTime @default(now()) @map("recorded_at") @db.Timestamptz
+
+  device IotSensorDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, recordedAt(sort: Desc)])
+  @@map("iot_telemetry")
+}
+
+// ==========================================
+// PHASE 5: CROP MARKETPLACE, PROCUREMENT, PROCESSING, STORAGE, MARKET INTEL & TRACEABILITY
+// ==========================================
+
+model ProduceListing {
+  id                      String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lotCode                 String              @unique @map("lot_code") @db.VarChar(40)
+  farmerId                String              @map("farmer_id") @db.Uuid
+  cropName                String              @map("crop_name") @db.VarChar(80)
+  variety                 String              @db.VarChar(80)
+  quantityKg              Decimal             @map("quantity_kg") @db.Decimal(12, 2)
+  qualityGrade            ProduceQualityGrade @default(GRADE_A) @map("quality_grade")
+  expectedPricePerKgPaise Int                 @map("expected_price_per_kg_paise")
+  harvestDate             DateTime            @map("harvest_date") @db.Date
+  district                String              @db.VarChar(120)
+  status                  String              @default("OPEN") @db.VarChar(24)
+  createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  farmer            User               @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  bids              BuyerBid[]
+  procurementOrders ProcurementOrder[]
+
+  @@index([cropName, district, status])
+  @@map("produce_listings")
+}
+
+model BuyerBid {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  listingId          String   @map("listing_id") @db.Uuid
+  buyerId            String   @map("buyer_id") @db.Uuid
+  bidPricePerKgPaise Int      @map("bid_price_per_kg_paise")
+  quantityKg         Decimal  @map("quantity_kg") @db.Decimal(12, 2)
+  note               String?  @db.VarChar(300)
+  status             String   @default("PENDING") @db.VarChar(24)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  listing ProduceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyer   User           @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, status])
+  @@map("buyer_bids")
+}
+
+model ProcurementOrder {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  procurementCode       String   @unique @map("procurement_code") @db.VarChar(32)
+  listingId             String   @map("listing_id") @db.Uuid
+  agreedPricePerKgPaise Int      @map("agreed_price_per_kg_paise")
+  totalPaise            Int      @map("total_paise")
+  moisturePct           Decimal? @map("moisture_pct") @db.Decimal(5, 2)
+  assignedGrade         String?  @map("assigned_grade") @db.VarChar(24)
+  stage                 String   @default("INSPECTED") @db.VarChar(32)
+  channel               String   @default("WHOLESALE") @db.VarChar(32)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  listing ProduceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@map("procurement_orders")
+}
+
+model ProcessingFacility {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                String   @db.VarChar(150)
+  inputCrop           String   @map("input_crop") @db.VarChar(80)
+  outputProduct       String   @map("output_product") @db.VarChar(80)
+  isCompanyOwned      Boolean  @default(false) @map("is_company_owned")
+  district            String   @db.VarChar(120)
+  ratePerQuintalPaise Int      @map("rate_per_quintal_paise")
+  conversionYieldPct  Int      @map("conversion_yield_pct")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  orders ProcessingOrder[]
+
+  @@map("processing_facilities")
+}
+
+model ProcessingOrder {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderCode        String   @unique @map("order_code") @db.VarChar(32)
+  facilityId       String   @map("facility_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  lotCode          String   @map("lot_code") @db.VarChar(40)
+  rawQuantityKg    Decimal  @map("raw_quantity_kg") @db.Decimal(12, 2)
+  estOutputKg      Decimal  @map("est_output_kg") @db.Decimal(12, 2)
+  feePaise         Int      @map("fee_paise")
+  status           String   @default("SCHEDULED") @db.VarChar(24)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  facility ProcessingFacility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("processing_orders")
+}
+
+model Warehouse {
+  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                String      @db.VarChar(150)
+  storageType         StorageType @map("storage_type")
+  district            String      @db.VarChar(120)
+  totalCapacityTons   Decimal     @map("total_capacity_tons") @db.Decimal(10, 2)
+  availableTons       Decimal     @map("available_tons") @db.Decimal(10, 2)
+  ratePerTonDayPaise  Int         @map("rate_per_ton_day_paise")
+  targetTempC         Float?      @map("target_temp_c")
+  targetHumidityPct   Float?      @map("target_humidity_pct")
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  bookings StorageBooking[]
+
+  @@map("warehouses")
+}
+
+model StorageBooking {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingCode   String   @unique @map("booking_code") @db.VarChar(32)
+  warehouseId   String   @map("warehouse_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  lotCode       String   @map("lot_code") @db.VarChar(40)
+  tons          Decimal  @db.Decimal(8, 2)
+  durationDays  Int      @map("duration_days")
+  totalPaise    Int      @map("total_paise")
+  status        String   @default("STORED") @db.VarChar(24)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("storage_bookings")
+}
+
+model TransportShipment {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shipmentCode  String   @unique @map("shipment_code") @db.VarChar(32)
+  userId        String   @map("user_id") @db.Uuid
+  lotCode       String   @map("lot_code") @db.VarChar(40)
+  pickupVillage String   @map("pickup_village") @db.VarChar(120)
+  dropLocation  String   @map("drop_location") @db.VarChar(150)
+  vehicleType   String   @map("vehicle_type") @db.VarChar(60)
+  freightPaise  Int      @map("freight_paise")
+  status        String   @default("SCHEDULED") @db.VarChar(24)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("transport_shipments")
+}
+
+model MarketPrice {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cropName           String        @map("crop_name") @db.VarChar(80)
+  mandiName          String        @map("mandi_name") @db.VarChar(120)
+  district           String        @db.VarChar(120)
+  priceType          PriceDataType @map("price_type")
+  minPaisePerQuintal Int           @map("min_paise_per_quintal")
+  modalPaisePerQuintal Int         @map("modal_paise_per_quintal")
+  maxPaisePerQuintal Int           @map("max_paise_per_quintal")
+  demandLevel        String        @map("demand_level") @db.VarChar(16)
+  recordedDate       DateTime      @map("recorded_date") @db.Date
+
+  @@index([cropName, priceType])
+  @@map("market_prices")
+}
+
+model TraceabilityEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lotCode   String   @map("lot_code") @db.VarChar(40)
+  stage     String   @db.VarChar(40)
+  actorName String   @map("actor_name") @db.VarChar(120)
+  location  String   @db.VarChar(120)
+  summary   String   @db.VarChar(300)
+  prevHash  String   @map("prev_hash") @db.VarChar(128)
+  eventHash String   @map("event_hash") @db.VarChar(128)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([lotCode, createdAt])
+  @@map("traceability_events")
+}
+
+// ==========================================
+// PHASE 6: SCHEMES, FINANCE, COMMUNITY, LEARNING, WASTE & EMERGENCY
+// ==========================================
+
+model GovernmentScheme {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title        String    @db.VarChar(160)
+  authority    String    @db.VarChar(120)
+  state        String    @db.VarChar(80)
+  category     String    @db.VarChar(60)
+  description  String    @db.Text
+  eligibility  String    @db.VarChar(300)
+  requiredDocs String[]  @default([]) @map("required_docs")
+  deadline     DateTime? @db.Date
+  officialUrl  String    @map("official_url") @db.VarChar(300)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("government_schemes")
+}
+
+model FinancialPartnerOffer {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  offerType       String   @map("offer_type") @db.VarChar(24)
+  title           String   @db.VarChar(160)
+  institutionName String   @map("institution_name") @db.VarChar(140)
+  regulatorTag    String   @map("regulator_tag") @db.VarChar(80)
+  eligibility     String   @db.VarChar(300)
+  coverageOrLimit String   @map("coverage_or_limit") @db.VarChar(120)
+  officialUrl     String   @map("official_url") @db.VarChar(300)
+  disclaimer      String   @db.VarChar(300)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("financial_partner_offers")
+}
+
+model AssistanceApplication {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationCode      String   @unique @map("application_code") @db.VarChar(32)
+  userId               String   @map("user_id") @db.Uuid
+  appType              String   @map("app_type") @db.VarChar(32)
+  title                String   @db.VarChar(140)
+  requestedAmountPaise Int      @default(0) @map("requested_amount_paise")
+  reason               String   @db.VarChar(600)
+  status               String   @default("SUBMITTED") @db.VarChar(24)
+  reviewedBy           String?  @map("reviewed_by") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("assistance_applications")
+}
+
+model VillageMeeting {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title          String                @db.VarChar(160)
+  village        String                @db.VarChar(120)
+  district       String                @db.VarChar(120)
+  meetingDate    DateTime              @map("meeting_date") @db.Timestamptz
+  villageRepName String                @map("village_rep_name") @db.VarChar(120)
+  agenda         String                @db.VarChar(500)
+  registrations  MeetingRegistration[]
+
+  @@map("village_meetings")
+}
+
+model MeetingRegistration {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  meetingId String   @map("meeting_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  feedback  String?  @db.VarChar(400)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  meeting VillageMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, userId])
+  @@map("meeting_registrations")
+}
+
+model CommunityPost {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  authorId     String             @map("author_id") @db.Uuid
+  category     String             @db.VarChar(40)
+  title        String             @db.VarChar(160)
+  body         String             @db.Text
+  villageGroup String             @map("village_group") @db.VarChar(100)
+  reportsCount Int                @default(0) @map("reports_count")
+  isHidden     Boolean            @default(false) @map("is_hidden")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  comments     CommunityComment[]
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([isHidden, createdAt(sort: Desc)])
+  @@map("community_posts")
+}
+
+model CommunityComment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  body      String   @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  post   CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@map("community_comments")
+}
+
+model LearningResource {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title         String     @db.VarChar(160)
+  category      String     @db.VarChar(60)
+  locale        LocaleCode @default(en)
+  mediaType     String     @map("media_type") @db.VarChar(20)
+  durationLabel String     @map("duration_label") @db.VarChar(40)
+  summary       String     @db.VarChar(400)
+  contentUrl    String     @map("content_url") @db.VarChar(300)
+
+  @@map("learning_resources")
+}
+
+model WasteRecyclingRequest {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestCode       String   @unique @map("request_code") @db.VarChar(32)
+  userId            String   @map("user_id") @db.Uuid
+  residueType       String   @map("residue_type") @db.VarChar(100)
+  estimatedTons     Decimal  @map("estimated_tons") @db.Decimal(8, 2)
+  servicePreference String   @map("service_preference") @db.VarChar(40)
+  district          String   @db.VarChar(120)
+  status            String   @default("SCHEDULED") @db.VarChar(24)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("waste_recycling_requests")
+}
+
+model EmergencyRequest {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sosCode       String   @unique @map("sos_code") @db.VarChar(32)
+  farmerId      String   @map("farmer_id") @db.Uuid
+  emergencyType String   @map("emergency_type") @db.VarChar(40)
+  district      String   @db.VarChar(120)
+  description   String   @db.VarChar(1000)
+  status        String   @default("DISPATCHED") @db.VarChar(24)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  farmer User @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("emergency_requests")
+}
+
+// ==========================================
+// PHASE 7: R&D LABS, MANUFACTURING ERP, EXPORT & FARM-TO-HOME
+// ==========================================
+
+model ResearchTrial {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  trialCode       String   @unique @map("trial_code") @db.VarChar(32)
+  labName         String   @map("lab_name") @db.VarChar(160)
+  isCompanyOwned  Boolean  @default(false) @map("is_company_owned")
+  trialCategory   String   @map("trial_category") @db.VarChar(40)
+  title           String   @db.VarChar(180)
+  targetCrop      String   @map("target_crop") @db.VarChar(80)
+  regulatoryStage String   @default("PROPOSED") @map("regulatory_stage") @db.VarChar(32)
+  complianceNotes String   @map("compliance_notes") @db.VarChar(500)
+  leadScientist   String   @map("lead_scientist") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([regulatoryStage, createdAt(sort: Desc)])
+  @@map("research_trials")
+}
+
+model ManufacturingLine {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lineCode          String   @unique @map("line_code") @db.VarChar(32)
+  facilityName      String   @map("facility_name") @db.VarChar(160)
+  sector            String   @db.VarChar(40)
+  currentCapacity   String   @map("current_capacity") @db.VarChar(80)
+  plannedOutputUnit String   @map("planned_output_unit") @db.VarChar(60)
+  readinessStage    String   @default("BLUEPRINT") @map("readiness_stage") @db.VarChar(32)
+  batchCount        Int      @default(0) @map("batch_count")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("manufacturing_lines")
+}
+
+model ExportShipment {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exportCode          String   @unique @map("export_code") @db.VarChar(32)
+  cropOrProduct       String   @map("crop_or_product") @db.VarChar(140)
+  destinationCountry  String   @map("destination_country") @db.VarChar(80)
+  hsCode              String   @map("hs_code") @db.VarChar(20)
+  quantityTons        Decimal  @map("quantity_tons") @db.Decimal(10, 2)
+  fobValueUsd         Int      @map("fob_value_usd")
+  phytosanitaryStatus String   @default("PENDING_INSPECTION") @map("phytosanitary_status") @db.VarChar(32)
+  coldChainRequired   Boolean  @default(true) @map("cold_chain_required")
+  lotCode             String   @map("lot_code") @db.VarChar(40)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([phytosanitaryStatus, createdAt(sort: Desc)])
+  @@map("export_shipments")
+}
+
+model FarmToHomeBox {
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  skuCode           String                  @unique @map("sku_code") @db.VarChar(32)
+  productName       String                  @map("product_name") @db.VarChar(140)
+  farmerSource      String                  @map("farmer_source") @db.VarChar(120)
+  villageOrigin     String                  @map("village_origin") @db.VarChar(120)
+  grade             String                  @default("GRADE_A") @db.VarChar(16)
+  weightKg          Decimal                 @map("weight_kg") @db.Decimal(6, 2)
+  pricePaise        Int                     @map("price_paise")
+  coldChainRequired Boolean                 @default(true) @map("cold_chain_required")
+  lotCode           String                  @map("lot_code") @db.VarChar(40)
+  stockQty          Int                     @default(25) @map("stock_qty")
+  orders            ConsumerDeliveryOrder[]
+
+  @@map("farm_to_home_boxes")
+}
+
+model ConsumerDeliveryOrder {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderCode       String        @unique @map("order_code") @db.VarChar(32)
+  boxId           String        @map("box_id") @db.Uuid
+  customerId      String        @map("customer_id") @db.Uuid
+  quantity        Int
+  totalPaise      Int           @map("total_paise")
+  deliveryAddress String        @map("delivery_address") @db.VarChar(300)
+  deliveryCity    String        @map("delivery_city") @db.VarChar(100)
+  coldChainTempC  Float?        @map("cold_chain_temp_c")
+  status          String        @default("PACKING") @db.VarChar(32)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  box      FarmToHomeBox @relation(fields: [boxId], references: [id], onDelete: Cascade)
+  customer User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, createdAt(sort: Desc)])
+  @@map("consumer_delivery_orders")
+}

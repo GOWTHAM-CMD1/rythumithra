@@ -1,0 +1,33 @@
+{
+  "name": "rythumithra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RythuMithra — Integrated Agricultural Technology Ecosystem",
+  "workspaces": [
+    "packages/*",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm run start:dev --workspace=backend",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "build:packages": "npm run build --workspace=@rythumithra/types && npm run build --workspace=@rythumithra/validators && npm run build --workspace=@rythumithra/i18n",
+    "build:backend": "npm run build --workspace=backend",
+    "build:frontend": "npm run build --workspace=frontend",
+    "build": "npm run build:packages && npm run build:backend && npm run build:frontend",
+    "test:backend": "npm test --workspace=backend",
+    "test:frontend": "npm test --workspace=frontend",
+    "typecheck": "npm run typecheck --workspace=backend && npm run typecheck --workspace=frontend",
+    "db:generate": "npm run prisma:generate --workspace=backend",
+    "db:migrate": "npm run prisma:migrate --workspace=backend",
+    "db:seed": "npm run prisma:seed --workspace=backend",
+    "infra:up": "docker compose -f infrastructure/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infrastructure/docker-compose.yml down",
+    "docker:up": "docker compose -f infrastructure/docker-compose.full.yml up -d --build",
+    "docker:down": "docker compose -f infrastructure/docker-compose.full.yml down"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

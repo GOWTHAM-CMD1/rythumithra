@@ -1,0 +1,126 @@
+services:
+  postgres:
+    build:
+      context: ./postgres
+      dockerfile: Dockerfile
+    container_name: rythumithra-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rythumithra
+      POSTGRES_PASSWORD: rythumithra_dev_password
+      POSTGRES_DB: rythumithra
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rythumithra -d rythumithra"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: rythumithra-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: rythumithra-minio
+    restart: unless-stopped
+    user: "0:0"
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: rythumithra_minio
+      MINIO_ROOT_PASSWORD: rythumithra_minio_secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+  ai-services:
+    build:
+      context: ..
+      dockerfile: ai-services/Dockerfile
+    container_name: rythumithra-ai
+    restart: unless-stopped
+    environment:
+      PORT: "8000"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:-dev_internal_ai_secret_change_in_prod}
+      CONFIDENCE_ESCALATION_THRESHOLD: "0.65"
+    ports:
+      - "8000:8000"
+
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    container_name: rythumithra-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-services:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      APP_URL: http://localhost:4000
+      CORS_ORIGINS: http://localhost:3000
+      DATABASE_URL: postgresql://rythumithra:rythumithra_dev_password@postgres:5432/rythumithra?schema=public
+      DIRECT_DATABASE_URL: postgresql://rythumithra:rythumithra_dev_password@postgres:5432/rythumithra?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_only_replace_with_64_char_random_hex_secret_in_production_0123456789}
+      JWT_ACCESS_EXPIRES_IN: 15m
+      REFRESH_TOKEN_TTL_DAYS: "30"
+      OTP_HMAC_PEPPER: ${OTP_HMAC_PEPPER:-dev_only_replace_with_64_char_random_hex_pepper_in_production_abcdef}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ap-south-1
+      S3_BUCKET: rythumithra-media-dev
+      S3_ACCESS_KEY_ID: rythumithra_minio
+      S3_SECRET_ACCESS_KEY: rythumithra_minio_secret
+      SMS_PROVIDER: console
+      EMAIL_PROVIDER: console
+      AI_SERVICE_URL: http://ai-services:8000
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:-dev_internal_ai_secret_change_in_prod}
+    ports:
+      - "4000:4000"
+    command: ["sh", "-c", "npx prisma migrate deploy --schema=backend/prisma/schema.prisma && npx tsx backend/prisma/seed.ts && node backend/dist/src/main"]
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:4000/api/v1
+        NEXT_PUBLIC_DEFAULT_LOCALE: en
+    container_name: rythumithra-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

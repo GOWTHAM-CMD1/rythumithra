@@ -1,0 +1,64 @@
+name: RythuMithra CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-node-monorepo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared workspace packages
+        run: npm run build:packages
+
+      - name: Validate Prisma schema & generate client
+        run: |
+          npx prisma validate --schema=backend/prisma/schema.prisma
+          npx prisma generate --schema=backend/prisma/schema.prisma
+
+      - name: Typecheck & build backend
+        run: |
+          npm run typecheck --workspace=backend
+          npm run build:backend
+
+      - name: Run backend unit tests
+        run: npm run test:backend
+
+      - name: Typecheck, test & build frontend
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://api.example.com/api/v1
+          NEXT_PUBLIC_DEFAULT_LOCALE: en
+        run: |
+          npm run typecheck --workspace=frontend
+          npm run test:frontend
+          npm run build:frontend
+
+  verify-ai-service:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install AI dependencies & run tests
+        run: |
+          pip install -r ai-services/requirements.txt
+          cd ai-services && pytest

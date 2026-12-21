@@ -4,7 +4,7 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
-    plan: starter
+    plan: free
     healthCheckPath: /api/v1/health/ready
     autoDeploy: true
     envVars:
@@ -62,7 +62,7 @@ services:
     runtime: docker
     dockerfilePath: ./ai-services/Dockerfile
     dockerContext: .
-    plan: starter
+    plan: free
     healthCheckPath: /health
     autoDeploy: true
     envVars:
